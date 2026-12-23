@@ -1,0 +1,41 @@
+# Example nginx load balancer for two E32 + MTP3 replicas.
+# Replace the placeholders before use and keep the real key out of version control.
+
+# Example nginx load balancer for two E32 + MTP3 replicas.
+# Replace the placeholders before use and keep the real key out of version control.
+
+log_format lb "$request $status up=$upstream_addr st=$upstream_status";
+
+upstream nemochonk_e32 {
+    zone nemochonk_e32 64k;
+    least_conn;
+    server <SPARK_A>:8000 max_fails=0;
+    server <SPARK_B>:8000 max_fails=0;
+}
+
+server {
+    listen 8080;
+    server_name _;
+
+    access_log /var/log/nginx/nemochonk-lb.log lb;
+
+    client_max_body_size 0;
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    proxy_set_header Connection "";
+    proxy_buffering off;
+    proxy_request_buffering off;
+    proxy_read_timeout 3600s;
+    proxy_send_timeout 3600s;
+
+    location = /health {
+        proxy_pass http://nemochonk_e32/health;
+    }
+
+    location / {
+        if ($http_authorization != "Bearer <API_KEY>") {
+            return 401;
+        }
+        proxy_pass http://nemochonk_e32;
+    }
+}
