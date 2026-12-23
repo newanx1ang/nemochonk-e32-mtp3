@@ -1,0 +1,74 @@
+services:
+  nemochonk:
+    image: ${IMAGE:-nemochonk-e32:latest}
+    container_name: ${CONTAINER_NAME:-nemochonk}
+    restart: unless-stopped
+    ipc: host
+    network_mode: host
+    ulimits:
+      memlock:
+        soft: -1
+        hard: -1
+      stack:
+        soft: 67108864
+        hard: 67108864
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities:
+                - gpu
+    environment:
+      VLLM_ML5_ONLINE_INT4: "1"
+      VLLM_ML5_INT4_LM_HEAD: "1"
+      VLLM_ML5_INT4_GROUP_SIZE: "32"
+      VLLM_ML5_KEEP_ATTN: "1"
+      VLLM_ML5_KEEP_LATENT: "1"
+      VLLM_ML5_FAST_MOE_ACT: "1"
+      VLLM_ML5_INT4_MSE_CLIP: "1"
+      VLLM_PLUGINS: ""
+      VLLM_DISABLED_KERNELS: "FlashInferCutedslMxfp8LinearKernel,FlashInferCutlassMxfp8LinearKernel,MarlinMxfp8LinearKernel,B12xNvFp4W4A16LinearKernel,FlashInferCuteDslNvFp4W4A16LinearKernel,MarlinNvFp4LinearKernel,MarlinLinearKernel,ConchLinearKernel,CutlassW4A8LinearKernel,MacheteLinearKernel,B12xMxfp8LinearKernel,EmulationMxfp8LinearKernel"
+      TRITON_CACHE_DIR: /cache/triton
+      VLLM_CACHE_ROOT: /cache/vllm
+      FLASHINFER_WORKSPACE_BASE: /cache/flashinfer
+      TORCHINDUCTOR_CACHE_DIR: /cache/inductor
+      CUDA_CACHE_PATH: /cache/nv
+    volumes:
+      - "${MODEL_DIR:?Set MODEL_DIR in .env}:/models/model:ro"
+      - "${CACHE_DIR:-/var/lib/nemochonk/cache}:/cache"
+    command:
+      - /models/model
+      - --served-model-name
+      - "${SERVED_MODEL_NAME:-nemochonk-nano}"
+      - --host
+      - 0.0.0.0
+      - --port
+      - "${PORT:-8000}"
+      - --tokenizer-mode
+      - mistral
+      - --config-format
+      - mistral
+      - --load-format
+      - mistral
+      - --reasoning-parser
+      - mistral
+      - --tool-call-parser
+      - mistral
+      - --enable-auto-tool-choice
+      - --mm-encoder-attn-backend
+      - TORCH_SDPA
+      - --max-model-len
+      - "${MAX_MODEL_LEN:-1048576}"
+      - --max-num-seqs
+      - "${MAX_NUM_SEQS:-16}"
+      - --max-num-batched-tokens
+      - "${MAX_NUM_BATCHED_TOKENS:-8192}"
+      - --gpu-memory-utilization
+      - "${GPU_MEMORY_UTILIZATION:-0.75}"
+      - --speculative-config
+      - '{"method":"mtp","num_speculative_tokens":3}'
+      - --api-key
+      - "${API_KEY:?Set API_KEY in .env}"
+

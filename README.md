@@ -1,5 +1,7 @@
 # NemoChonk Nano 95B — E32 + MTP3 Deployment on DGX Spark
 
+[English](README.md) | [简体中文](README.zh-CN.md)
+
 This repository documents and provides reference launch files for the **E32 INT4-g32 + MTP3** deployment of NemoChonk Nano 95B on NVIDIA DGX Spark (GB10, sm_121).
 
 Scope is deliberately limited to this deployment configuration. The repository contains no model weights, API keys, hostnames, internal addresses, credentials, or cache data.
@@ -133,6 +135,28 @@ export API_KEY='replace-with-a-strong-key'
 
 The script defaults to `nemochonk-e32:latest` and starts one replica. On the second node, run the same script with the same model and API key (the two replicas must share the key when nginx is not terminating authentication).
 
+### Docker Compose alternative
+
+One Compose service represents one vLLM replica. Run it once on each Spark node.
+
+Create a local `.env` file (do not commit it):
+
+```dotenv
+IMAGE=nemochonk-e32:latest
+MODEL_DIR=/models/NemoChonk-Nano-95B-A7B-Uncensored
+CACHE_DIR=/var/lib/nemochonk/cache
+API_KEY=replace-with-a-strong-key
+```
+
+Then:
+
+```bash
+docker compose up -d
+docker compose logs -f nemochonk
+```
+
+The compose file uses host networking and requests all NVIDIA GPUs. It does not publish a host port separately because the vLLM port is bound directly through host networking.
+
 Key serve settings:
 
 | Setting | Value |
@@ -226,6 +250,8 @@ Do not change the speculative depth or tensor-parallel layout casually: only MTP
 ```text
 .
 ├── README.md
+├── README.zh-CN.md
+├── docker-compose.yml
 └── scripts
     ├── run-e32-mtp3.sh
     └── nginx-e32-mtp3.conf.example
